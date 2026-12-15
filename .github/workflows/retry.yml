@@ -1,0 +1,40 @@
+name: oci-a1-retry
+on:
+  schedule:
+    - cron: "*/30 * * * *"
+  workflow_dispatch:
+concurrency: oci-a1
+permissions:
+  actions: write
+jobs:
+  try:
+    runs-on: ubuntu-latest
+    timeout-minutes: 28
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install oci requests
+      - name: API key yaz
+        env:
+          OCI_KEY: ${{ secrets.OCI_KEY }}
+        run: |
+          printf '%s\n' "$OCI_KEY" > oci_key.pem
+          chmod 600 oci_key.pem
+      - id: run
+        run: python oci_a1_retry.py
+        env:
+          OCI_USER: ${{ secrets.OCI_USER }}
+          OCI_FINGERPRINT: ${{ secrets.OCI_FINGERPRINT }}
+          OCI_TENANCY: ${{ secrets.OCI_TENANCY }}
+          OCI_REGION: ${{ secrets.OCI_REGION }}
+          SSH_PUB: ${{ secrets.SSH_PUB }}
+          TG_TOKEN: ${{ secrets.TG_TOKEN }}
+          TG_CHAT: ${{ secrets.TG_CHAT }}
+      - name: Başarılıysa zamanlayıcıyı kapat
+        if: steps.run.outputs.done == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: gh workflow disable oci-a1-retry
