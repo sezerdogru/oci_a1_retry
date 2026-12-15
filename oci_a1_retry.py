@@ -68,10 +68,28 @@ image = compute.list_images(
     sort_by="TIMECREATED",
     sort_order="DESC",
 ).data[0]
-subnet = next(
-    s for s in network.list_subnets(tenancy).data
-    if not s.prohibit_public_ip_on_vnic and s.lifecycle_state == "AVAILABLE"
-)
+def find_subnet():
+    comps = [tenancy] + [
+        c.id
+        for c in oci.pagination.list_call_get_all_results(
+            identity.list_compartments,
+            tenancy,
+            compartment_id_in_subtree=True,
+            access_level="ACCESSIBLE",
+        ).data
+        if c.lifecycle_state == "ACTIVE"
+    ]
+    for comp in comps:
+        for s in network.list_subnets(comp).data:
+            if not s.prohibit_public_ip_on_vnic and s.lifecycle_state == "AVAILABLE":
+                return s
+    return None
+
+
+subnet = find_subnet()
+if subnet is None:
+    tg("Public subnet bulunamadi. Konsolda VCN Wizard ile VCN olustur.")
+    sys.exit(1)
 
 deadline = time.time() + RUN_SECONDS
 attempt = 0
