@@ -117,7 +117,12 @@ while time.time() < deadline:
                 elif e.status == 500 or "capacity" in msg:
                     print(f"[{attempt}] kapasite yok ({ocpus}/{mem})")
                 else:
-                    tg(f"Hata, deneme durdu: {e.status} {e.code} {e.message}")
+                    detail = (
+                        f"{e.status} {e.code} | op={e.operation_name} | "
+                        f"svc={e.target_service} | req={e.request_id} | {e.message}"
+                    )
+                    print(detail)
+                    tg(f"Hata, deneme durdu: {detail}")
                     sys.exit(1)
             time.sleep(random.uniform(3, 8))
     time.sleep(60)
